@@ -1,14 +1,14 @@
 # Flat Origami Simulator
 
-MATLAB research code for tracing and assessing folding branches of flat-foldable
+MATLAB research code for tracing and assessing folding paths of flat-foldable
 origami. The implementation accompanies the manuscript:
 
 > Lidong Zhu and Jingyao Zhang, "An Optimization-based Path-tracing Framework
 > for Rigidity Assessment of Flat-foldable Origami with Flat-state
-> Singularities," manuscript, July 2026.
+> Singularities," manuscript, August 2026.
 
-The code is designed for numerical rigidity assessment of a locally traced
-folding branch under a prescribed mountain-valley (MV) assignment, control
+The code is designed for rigidity assessment of a numerically traced
+folding path under a prescribed mountain-valley (MV) assignment, control
 crease schedule, rotation increments, boundary conditions, and optional
 symmetry constraints. It is not a general-purpose collision-aware origami
 simulator.
@@ -38,14 +38,14 @@ The numerical workflow is:
 4. Minimize strain energy with `fmincon` while enforcing the rotation
    constraints.
 5. At the first increment, use the MV assignment in the predictor and impose
-   crease-rotation sign constraints to select the intended local branch.
+   crease-rotation sign constraints to select the intended folding branch.
 6. Unwrap crease angles throughout the simulation and control additional
    creases at the terminal step to improve conditioning near the flat-folded
    singularity.
 
 For the super-stable panel model used in the manuscript, invariance of the total
 strain energy is equivalent to exact panel rigidity. The manuscript classifies
-a computed branch as numerically rigid when the maximum absolute member strain
+a computed path as rigid when the maximum absolute member strain
 over all computed configurations satisfies `epsilon_max < 0.01%`.
 
 ## Code-to-method map
@@ -91,24 +91,18 @@ the Command Window.
 
 | Family | Entry point | Relation to the manuscript |
 | --- | --- | --- |
-| Regular Miura-ori | `MiuraOri/MiuraFold.m` | Numerically rigid 10 x 10 Miura-ori branch |
-| Perturbed Miura-ori | `MiuraOri/MiuraFoldRandomAllNodes.m` | Randomly perturbed, Kawasaki-projected pattern with a numerically non-rigid intermediate branch |
+| Regular Miura-ori | `MiuraOri/MiuraFold.m` | Rigid 10 x 10 Miura-ori path |
+| Perturbed Miura-ori | `MiuraOri/MiuraFoldRandomAllNodes.m` | Randomly perturbed, Kawasaki-projected pattern with a non-rigid intermediate path |
 | Miura geometry generation | `MiuraOri/MiuraFlatFoldablePerturbationDemo.m` | Reproducible in-plane perturbation and Kawasaki projection diagnostic |
-| Square twist | `Squaretwist/Type1.m` to `Squaretwist/Type4.m` | Four valid MV assignments; Types 1-2 are numerically non-rigid and Types 3-4 are numerically rigid |
-| Unclosed Kresling, Type 1 | `Kresling/RigidFold.m` | Two-stage numerically rigid folding branch |
-| Unclosed Kresling, Type 2 | `Kresling/SymFold.m`, `Kresling/SymFoldVarlamda.m` | Symmetric branch; the staged penalty version follows the manuscript's two-stage regularization strategy |
+| Square twist | `Squaretwist/Type1.m` to `Squaretwist/Type4.m` | Four valid MV assignments; Types 1-2 are non-rigid and Types 3-4 are rigid |
+| Unclosed Kresling, Type 1 | `Kresling/RigidFold.m` | Two-stage rigid folding path |
+| Unclosed Kresling, Type 2 | `Kresling/SymFold.m`, `Kresling/SymFoldVarlamda.m` | Symmetric path; the staged penalty version follows the manuscript's two-stage regularization strategy |
 | Closed Kresling | `Kresling/ClosedKreslingModel.m`, `Kresling/ClosedKreslingFold.m` | Non-flat-foldable comparison that reproduces a bistable constrained-path energy response |
 | Paper crane | `PaperCrane/PaperCraneModel.m`, `PaperCrane/PaperCraneSimulation.m` | Additional multi-stage demonstration; not one of the manuscript's validation cases |
 
 The manuscript also validates the branch-selection and terminal-constraint
 treatments on a degree-4 single-vertex example; that example is not included in
 this repository.
-
-The reported manuscript classifications are specific to the supplied control
-strategies. In particular, the perturbed Miura-ori reaches compatible
-flat-unfolded and flat-folded states, but its intermediate locally traced branch
-is numerically non-rigid. This illustrates why terminal flat-foldability alone
-does not establish rigidity throughout a folding path.
 
 For the function-based Miura perturbation diagnostic:
 
@@ -155,9 +149,9 @@ solve. They do not write result files, images, or animations by default.
 
 ## Scope and limitations
 
-- The result describes one locally traced branch under the specified MV
-  assignment and controls; it does not enumerate every possible folding branch.
-- Numerical rigidity does not prove that no other rigid branch exists.
+- The result describes one locally traced path under the specified MV
+  assignment and controls; it does not enumerate every possible folding path.
+- A non-rigid path does not prove that no other rigid path exists.
 - Paper self-intersection and collision are not enforced.
 - Control-crease selection is prescribed rather than automatic.
 - The primary flat-foldable examples use convex panels. More general panel
