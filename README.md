@@ -3,7 +3,7 @@
 MATLAB research code for tracing and assessing folding branches of flat-foldable
 origami. The implementation accompanies the manuscript:
 
-> Lidong Zhu and Jingyao Zhang, "An Optimization-based Branch-tracing Framework
+> Lidong Zhu and Jingyao Zhang, "An Optimization-based Path-tracing Framework
 > for Rigidity Assessment of Flat-foldable Origami with Flat-state
 > Singularities," manuscript, July 2026.
 
