@@ -1,27 +1,35 @@
-function M = BuildEvans20Model(jsonFile, prestressLevel, axialStiffness)
-%BUILDEVANS20MODEL Tensegrity-based model of the cut Evans Fig. 20(a) pattern.
+function M = MarsModel(pattern, prestressLevel, axialStiffness)
+%MARSMODEL Build the regular or perturbed Mars tessellation.
+%   Crease geometry adapted from Evans et al. (2015), Fig. 20(a).
 %   Panels with more than three nodes use the generalized Gruenbaum
 %   construction (center node on the convex hull, fan, closing
 %   member between the two neighbouring nodes). Each unit is checked for
 %   super-stability: one self-stress, PSD force-density matrix of rank
 %   n_e-3, and no affine motion preserving member lengths (conic condition).
 
+scriptDir = fileparts(mfilename('fullpath'));
+addpath(fullfile(fileparts(scriptDir),'Common'));
+if nargin < 1, pattern = "regular"; end
+pattern = validatestring(pattern,{'regular','perturbed'});
+jsonFile = fullfile(scriptDir,['mars_' pattern '.json']);
 if nargin < 2, prestressLevel = 1e7; end
 if nargin < 3, axialStiffness = 1e7; end
 S = jsondecode(fileread(jsonFile));
 V = [S.vertices, zeros(size(S.vertices,1),1)];
+% JSON uses zero-based node indices. MV signs follow the crease rows.
 sidesIn = S.sides + 1;
 creasesIn = S.creases + 1;
 mvIn = S.MV(:);
 edges = [sidesIn; creasesIn];
 nv = size(V,1);
+assert(all(edges(:)>=1 & edges(:)<=nv) && all(edges(:,1)~=edges(:,2)));
+assert(numel(mvIn)==size(creasesIn,1) && all(abs(mvIn)==1));
 [faces_v, faces_e, ~, ~, ~, ~, sides_idx, sides, creases_idx, creases] = FacesGeneration(V, edges);
 neo = numel(sides_idx);
 nei = numel(creases_idx);
 assert(neo == size(sidesIn,1) && nei == size(creasesIn,1), 'Edge classification mismatch.');
-% Map MV and colours to FacesGeneration crease order (creases_idx indexes edges).
+% Map MV signs to FacesGeneration crease order (creases_idx indexes edges).
 MVassign = pi*mvIn(creases_idx - size(sidesIn,1));
-colour = string(S.color(creases_idx - size(sidesIn,1)));
 nf = numel(faces_v);
 
 %% Panel units
@@ -72,7 +80,8 @@ for f = 1:nf
     unitInfo(f).members = mem;
     unitInfo(f).sigma = sigma;
     A = polyarea(P(:,1),P(:,2));
-    hullArea = polyarea(P(convhull(P(:,1),P(:,2)),1), P(convhull(P(:,1),P(:,2)),2));
+    hull = convhull(P(:,1),P(:,2));
+    hullArea = polyarea(P(hull,1), P(hull,2));
     unitInfo(f).convex = abs(hullArea - A) < 1e-10*hullArea;
     lens = vecnorm(V(mem(:,1),:) - V(mem(:,2),:),2,2);
     q = prestressLevel*sigma./lens;            % force densities
@@ -132,7 +141,7 @@ M = struct('vertices',V,'edges',edges,'faces_v',{faces_v},'faces_e',{faces_e}, .
     'sides',sides,'creases',creases,'sides_idx',sides_idx,'creases_idx',creases_idx, ...
     'nv',nv,'nei',nei,'neo',neo,'members',members,'C',C,'k0',k0,'L0_1',L0_1, ...
     'forceDensity',forceDensity,'iRotation',iRotation,'MVassign',MVassign, ...
-    'colour',colour,'unitInfo',unitInfo,'source',S,'prestressLevel',prestressLevel);
+    'unitInfo',unitInfo,'prestressLevel',prestressLevel);
 end
 
 function [sigma, info] = unitSelfStress(P, loc)

@@ -1,8 +1,9 @@
-function [deltaU,gradient] = miuraDeltaEnergy(du, freeDofs, C, bar0, length0, EA, stress, force0)
-%MIURADELTAENERGY Evaluate the energy increment relative to the flat state.
+function [deltaU,gradient] = marsEnergy(du, current, freeDofs, C, bar0, length0, EA, stress, force0)
+%MARSENERGY Evaluate scaled energy relative to the prestressed flat state.
+% Use length increments to avoid subtracting two large strain energies.
 
-displacement = zeros(size(C,2),3);
-displacement(freeDofs) = du;
+displacement = current;
+displacement(freeDofs) = displacement(freeDofs) + du;
 deltaBar = C*displacement;
 bar = bar0+deltaBar;
 length = sqrt(sum(bar.^2,2));

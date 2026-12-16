@@ -3,5 +3,3 @@
 *.fig
 *.gif
 *.mat
-!/Paper/models/*.mat
-/Paper/results/
