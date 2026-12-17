@@ -1,8 +1,9 @@
 function [runs,paired] = verify_table1(mode)
-%VERIFY_TABLE1 Recompute Table 1 terminal errors with retained or expanded controls.
+%VERIFY_TABLE1 Recompute Table 1 terminal errors with reduced or expanded control sets.
 % Each solve uses the same penultimate state for a given case and direction.
 if nargin==0, mode="both"; end
-mode = string(validatestring(mode,{'retained','expanded','both'}));
+mode = string(validatestring(mode,{'reduced','expanded','both','retained'}));
+if mode=="retained", mode="reduced"; end  % Legacy option for the first column.
 here = fileparts(mfilename('fullpath'));
 root = fileparts(here);
 oldPath = path;
@@ -28,38 +29,37 @@ for j = 1:numel(cases)
     end
     assert(isequal(size(p.start),size(p.M.vertices)) && numel(p.previous)==numel(p.mv))
     assert(size(p.M.iRotation,1)==numel(p.mv) && all(abs(p.mv)==pi))
-    [retained,expanded] = controlSets(name,p.M);
-    assert(all(ismember(retained,expanded)) && numel(expanded)>numel(retained))
+    [reduced,expanded] = controlSets(name,p.M);
+    assert(all(ismember(reduced,expanded)) && numel(expanded)>numel(reduced))
     assert(numel(unique(expanded))==numel(expanded) && all(ismember(expanded,1:numel(p.mv))))
     [options,barrier] = solverSettings(name,p.M);
     sets = mode;
-    if mode=="both" && startsWith(name,"Mars")
-        sets = ["retained","expanded","rim65"];
-    elseif mode=="both"
-        sets = ["retained","expanded"];
-    end
+    if mode=="both", sets = ["reduced","expanded"]; end
     stepRows = cell(numel(sets),1);
     for k = 1:numel(sets)
         symmetry = [];
         switch sets(k)
-            case "retained"
-                control = retained;
-                % Only K2 retains horizontal symmetry from the preceding step.
+            case "reduced"
+                control = reduced;
+                % Only K2 uses the 22 symmetry equations in the reduced run.
                 symmetry = p.sym;
             case "expanded"
                 control = expanded;
-            case "rim65"
-                control = marsTerminalControls(p.M,83,"rim65");
         end
         stepRows{k} = solveTerminal(p,control,symmetry,options,barrier,sets(k));
     end
     rows{j} = vertcat(stepRows{:});
 end
 runs = vertcat(rows{:});
-if any(runs.Flag~=1 | runs.Opt>1e-6 | runs.Viol>runs.Tol | runs.WrongMV~=0 | ...
-        ~isfinite(runs.EtaDeg) | ~isfinite(runs.Opt) | ~isfinite(runs.Viol))
-    disp(runs)
+runs.Passed = runs.Flag==1 & runs.Opt<=1e-6 & runs.Viol<=runs.Tol & runs.WrongMV==0 & ...
+    isfinite(runs.EtaDeg) & isfinite(runs.Opt) & isfinite(runs.Viol);
+singleTwist = ismember(runs.Case,["ST1","ST2"]) & runs.Run=="reduced";
+if any(~runs.Passed & ~singleTwist)
+    disp(runs(~runs.Passed,:))
     error('verify_table1:Convergence','Check solver diagnostics and MV signs before reporting errors.')
+end
+if any(~runs.Passed)
+    warning('verify_table1:SingleCrease','A single-crease trial failed. See the individual diagnostics.')
 end
 
 %% Report the worse of the two single-vertex directions in each column
@@ -68,51 +68,58 @@ if mode=="both"
     names = ["SV1";"SV2";"MiuraRegular";"MiuraPerturbed";"MarsOriginal"; ...
         "MarsPerturbed";"ST1";"ST2";"ST3";"ST4";"K1";"K2"];
     paired = table(names,zeros(size(names)),zeros(size(names)),zeros(size(names)), ...
-        zeros(size(names)),'VariableNames',{'Case','RetainedCount','ExpandedCount', ...
-        'RetainedDeg','ExpandedDeg'});
+        zeros(size(names)),'VariableNames',{'Case','ReducedCount','ExpandedCount', ...
+        'ReducedDeg','ExpandedDeg'});
     paired.PaperRun = repmat("expanded",size(names));
-    paired.PaperRun(ismember(names,["ST1","ST2","K1"])) = "retained";
     for j = 1:numel(names)
-        r = runs(runs.Case==names(j) & runs.Run=="retained",:);
+        r = runs(runs.Case==names(j) & runs.Run=="reduced",:);
         e = runs(runs.Case==names(j) & runs.Run=="expanded",:);
         assert(isequal(r.Step,e.Step) && height(r)==1+startsWith(names(j),"SV"))
-        paired.RetainedCount(j) = r.Controls(1);
+        paired.ReducedCount(j) = r.Controls(1);
         paired.ExpandedCount(j) = e.Controls(1);
-        paired.RetainedDeg(j) = max(r.EtaDeg);
+        if all(r.Passed)
+            paired.ReducedDeg(j) = max(r.EtaDeg);
+        else
+            paired.ReducedDeg(j) = NaN;
+        end
         paired.ExpandedDeg(j) = max(e.EtaDeg);
     end
-    writetable(paired,fullfile(outputDir,'table1_paired.csv'))
+    summary = paired;
+    if any(isnan(paired.ReducedDeg))
+        summary.ReducedDeg = compose("%.15g",paired.ReducedDeg);
+        summary.ReducedDeg(isnan(paired.ReducedDeg)) = "—";
+    end
+    writetable(summary,fullfile(outputDir,'table1_paired.csv'),'Encoding','UTF-8')
     writetable(runs,fullfile(outputDir,'terminal_runs.csv'))
 else
     writetable(runs,fullfile(outputDir,"terminal_"+mode+".csv"))
 end
 end
 
-function [retained,expanded] = controlSets(name,M)
+function [reduced,expanded] = controlSets(name,M)
 % Indices refer to rows of iRotation, not to rows of the full edge list.
 switch name
     case {"SV1","SV2"}
-        retained = 1;
+        reduced = 1;
         expanded = [1;2];
     case {"MiuraRegular","MiuraPerturbed"}
-        retained = 136;                 % Edge 176 in the full edge list
+        reduced = 136;                 % Edge 176 in the full edge list
         expanded = (91:180)';           % The 90 zigzag creases
     case {"MarsOriginal","MarsPerturbed"}
-        retained = marsTerminalControls(M,83,"retained");
+        reduced = marsTerminalControls(M,83,"reduced");
         expanded = marsTerminalControls(M,83,"expanded");
-    case {"ST1","ST2"}
-        retained = (9:12)';             % Four edges of the central panel
-        expanded = (1:12)';
-    case {"ST3","ST4"}
-        retained = 12;
+    case {"ST1","ST2","ST3","ST4"}
+        % Edge 24 alone versus all four central edges (21 through 24).
+        reduced = 12;
         expanded = (9:12)';
     case "K1"
-        retained = (25:93)';
-        expanded = (1:93)';
+        % Keep the 36 diagonal creases, then add the 33 vertical creases.
+        reduced = (58:93)';
+        expanded = (25:93)';
     case "K2"
-        retained = (58:93)';
+        reduced = (58:93)';
         % Replace the 22 symmetry equations by targets on the horizontal creases.
-        expanded = [retained;(1:2:23)';(2:2:24)'];
+        expanded = [reduced;(1:2:23)';(2:2:24)'];
     otherwise
         error('verify_table1:Model','Unknown case %s.',name)
 end

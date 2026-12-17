@@ -3,11 +3,9 @@ function controls = marsTerminalControls(model,central,mode)
 assert(isscalar(central) && ismember(central,1:model.nei), ...
     'The central crease must be an interior crease index.');
 switch string(mode)
-    case "retained"
+    case {"reduced","retained"}
         controls = central;
-    case "expanded"
-        controls = (1:model.nei)';
-    case "rim65"
+    case {"expanded","rim65"}
         % Exactly one triangular neighbour marks the rim of a corner gadget.
         tri = model.faces_e(cellfun(@numel,model.faces_v)==3);
         edges = cellfun(@(ids) ids(:),tri,'UniformOutput',false);
@@ -17,6 +15,6 @@ switch string(mode)
         assert(numel(rim)==64 && numel(controls)==65, ...
             'Expected 64 rim creases and a separate central crease.');
     otherwise
-        error('marsTerminalControls:InvalidMode','Choose retained, expanded or rim65.');
+        error('marsTerminalControls:InvalidMode','Choose reduced or expanded.');
 end
 end

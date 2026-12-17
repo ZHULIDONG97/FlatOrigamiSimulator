@@ -109,14 +109,14 @@ For a single control schedule, run either of the following calls independently.
 
 ```matlab
 addpath('Table1')
-retained = verify_table1("retained"); % keep the preceding crease set
+reduced = verify_table1("reduced");   % smaller set of terminal controls
 expanded = verify_table1("expanded"); % prescribe additional signed targets
 ```
 
 Both schedules start at the same penultimate state for each case. The solver
 recomputes the final linear predictor and nonlinear corrector, then measures
 the largest absolute deviation from 180 degrees over **all** internal creases.
-The default paired run also tests 65 controlled creases on each Mars pattern.
+The expanded set reproduces the reference path in each case.
 
 The two CSV files in `Table1/results/` give the [paired errors and individual
 solver diagnostics](Table1/README.md). The input file contains no terminal
@@ -142,9 +142,8 @@ in `MarsFold.m` to choose the controls at increment 30.
 
 | Mode | Controlled creases |
 | --- | --- |
-| `"retained"` | The central crease (83) only |
-| `"rim65"` | Crease 83 and the 64 creases between triangular and non-triangular panels |
-| `"expanded"` | All 168 interior creases (default) |
+| `"reduced"` | The central crease (83) only |
+| `"expanded"` | Crease 83 and the 64 creases shared by triangular and non-triangular panels (65 total, default) |
 
 The script reports the maximum terminal error in degrees. Triangulation
 of the larger faces is only for display.

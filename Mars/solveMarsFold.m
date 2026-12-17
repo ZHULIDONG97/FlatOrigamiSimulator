@@ -1,7 +1,7 @@
 function [XYZ_iter, rotangle_iter, energy, exitflag_iter, en_initial] = ...
     solveMarsFold(M, Nstep, controlCrease, signSteps, fixX, fixY, fixZ, terminalMode)
 %SOLVEMARSFOLD Trace a Mars folding path under signed crease-angle control.
-% Existing seven-argument calls prescribe all crease rotations at the endpoint.
+% The default endpoint uses crease 83 and the 64 rim creases.
 if nargin < 8, terminalMode = "expanded"; end
 nv = M.nv;
 nei = M.nei;
