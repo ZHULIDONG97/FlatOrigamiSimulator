@@ -9,6 +9,7 @@ prestressLevel = 1e7;
 axialStiffness = 1e7;
 Nstep = 30;
 controlCrease = 83;     % Row in the interior crease list
+terminalMode = "expanded"; % "retained" (1), "rim65" (65), "expanded" (168)
 signSteps = 3;
 fixX = 47;
 fixY = [47 40];
@@ -19,7 +20,11 @@ viewAngle = [35 52];
 %% Assemble the model and trace the folding path
 model = MarsModel(pattern,prestressLevel,axialStiffness);
 [XYZ_iter,rotangle_iter,energy,exitflag_iter,en_initial] = ...
-    solveMarsFold(model,Nstep,controlCrease,signSteps,fixX,fixY,fixZ);
+    solveMarsFold(model,Nstep,controlCrease,signSteps,fixX,fixY,fixZ,terminalMode);
+terminalCreases = marsTerminalControls(model,controlCrease,terminalMode);
+etaFlatDeg = rad2deg(max(abs(abs(rotangle_iter(:,end))-pi)));
+fprintf('Final controls: %d. Maximum flat-fold error: %.8g degrees.\n', ...
+    numel(terminalCreases),etaFlatDeg);
 
 %% Replay the folded configurations using the shared renderer
 if plotIterations

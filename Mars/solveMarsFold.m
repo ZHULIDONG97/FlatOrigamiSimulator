@@ -1,10 +1,13 @@
 function [XYZ_iter, rotangle_iter, energy, exitflag_iter, en_initial] = ...
-    solveMarsFold(M, Nstep, controlCrease, signSteps, fixX, fixY, fixZ)
+    solveMarsFold(M, Nstep, controlCrease, signSteps, fixX, fixY, fixZ, terminalMode)
 %SOLVEMARSFOLD Trace a Mars folding path under signed crease-angle control.
+% Existing seven-argument calls prescribe all crease rotations at the endpoint.
+if nargin < 8, terminalMode = "expanded"; end
 nv = M.nv;
 nei = M.nei;
 assert(isscalar(controlCrease) && ismember(controlCrease,1:nei));
 assert(Nstep>=2 && ismember(signSteps,1:Nstep-1));
+terminalCreases = marsTerminalControls(M,controlCrease,terminalMode);
 [Tf,nfix] = TransformationFixed(fixX,fixY,fixZ,nv);
 freeDofs = Tf(nfix+1:end,:)*(1:3*nv)';
 dk = zeros(nfix,1);
@@ -46,8 +49,8 @@ for step = 1:Nstep
     % Select the branch with all MV signs, then drive one crease until closure.
     previous = rotangle_iter(:,step);
     if step==Nstep
-        control = (1:nei)';
-        target = MVassign;
+        control = terminalCreases;
+        target = MVassign(control);
     else
         control = controlCrease;
         target = step*MVassign(control)/Nstep;

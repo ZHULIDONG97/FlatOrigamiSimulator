@@ -97,6 +97,31 @@ the Command Window.
 | Closed Kresling | `Kresling/ClosedKreslingModel.m`, `Kresling/ClosedKreslingFold.m` | Non-flat-foldable comparison that reproduces a bistable constrained-path energy response |
 | Paper crane | `PaperCrane/PaperCraneModel.m`, `PaperCrane/PaperCraneSimulation.m` | Multi-stage folding sequence |
 
+### Table 1 terminal crease controls
+
+Run the paired comparison from the project root.
+
+```matlab
+run(fullfile('Table1','run_terminal_controls.m'))
+```
+
+For a single control schedule, run either of the following calls independently.
+
+```matlab
+addpath('Table1')
+retained = verify_table1("retained"); % keep the preceding crease set
+expanded = verify_table1("expanded"); % prescribe additional signed targets
+```
+
+Both schedules start at the same penultimate state for each case. The solver
+recomputes the final linear predictor and nonlinear corrector, then measures
+the largest absolute deviation from 180 degrees over **all** internal creases.
+The default paired run also tests 65 controlled creases on each Mars pattern.
+
+The two CSV files in `Table1/results/` give the [paired errors and individual
+solver diagnostics](Table1/README.md). The input file contains no terminal
+solutions. To trace Mars from the unfolded state, use the example below.
+
 ### Mars
 
 Run the folding example from the project root.
@@ -112,8 +137,17 @@ and MV signs. The regular pattern is adapted from Fig. 20(a) of
 pattern has a free boundary during projection onto Kawasaki's condition.
 
 `MarsModel` checks the super-stability of each polygonal panel. The SQP
-solver controls crease 83 for the first 29 increments and all creases at
-the last increment. Triangulation of the larger faces is only for display.
+solver controls crease 83 for the first 29 increments. Set `terminalMode`
+in `MarsFold.m` to choose the controls at increment 30.
+
+| Mode | Controlled creases |
+| --- | --- |
+| `"retained"` | The central crease (83) only |
+| `"rim65"` | Crease 83 and the 64 creases between triangular and non-triangular panels |
+| `"expanded"` | All 168 interior creases (default) |
+
+The script reports the maximum terminal error in degrees. Triangulation
+of the larger faces is only for display.
 
 ### Miura-ori perturbation
 
@@ -132,7 +166,8 @@ folding simulation.
 
 ## Outputs
 
-The script-based simulations keep their results in the MATLAB workspace.
+The interactive folding examples keep their results in the MATLAB workspace.
+The Table 1 scripts also write CSV files under `Table1/results/`.
 Depending on the example, the principal variables are:
 
 - `XYZ_iter`: converged nodal coordinates at each folding increment
@@ -140,7 +175,7 @@ Depending on the example, the principal variables are:
 - `energy`: strain-energy history
 - `exitflag_iter`: `fmincon` exit flag for each increment
 
-Square-twist examples collect the equivalent values in `result`. The scripts
+Square-twist examples collect the equivalent values in `result`. The interactive examples
 replay the folding sequence and plot the energy history after the numerical
 solve. They do not write result files, images, or animations by default.
 
@@ -157,8 +192,8 @@ solve. They do not write result files, images, or animations by default.
   operations.
 - Mars applies MV-sign inequalities for the first three increments.
   Other examples that use these inequalities apply them at the first increment.
-- Terminal control of additional creases reduces the fold-angle error and
-  improves conditioning near the flat-folded state.
+- Additional terminal controls can reduce fold-angle errors. The effect
+  depends on the selected creases and the symmetry constraints.
 
 ## Scope and limitations
 
