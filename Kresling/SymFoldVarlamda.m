@@ -194,185 +194,26 @@ else
 end
 end
 
-%% initial mechanical settings
-tolmech=1e-5; %mechanism tolerence
-k0 = 1e7 * ones(nm,1); % axial stiffness
-q = zeros(nm,1);
-% lamda = 10;
-Nstep = 100;
-lamda_iter=0*ones(Nstep,1);
-lamda_iter(1:54)=10000;
+%% Trace the two-penalty path with the same scaled solver as Table 1
+addpath(fullfile(fileparts(scriptDir),'Table1'));
 plotIterations = true;
 scaleFactor = 1;
 viewAngle = [0 90];
 axisLimits = [-5 4; -4 4; -5 4];
-
-% fixX = [1];
-% fixY = [1:4:49];
-% fixZ = [1];
-fixX = [1];
-fixY = [1 5];
-fixZ = [1 5 6];
-
-[Tf, nfix] = TransformationFixed(fixX, fixY, fixZ, nv);
-fixedDofs = sort([fixX(:); fixY(:) + nv; fixZ(:) + 2*nv]);
-freeDofs = setdiff((1:3*nv)', fixedDofs, 'stable');
-
-u = C*x;
-v = C*y;
-w = C*z;
-l = (u.^2 + v.^2 + w.^2) .^0.5;
-L = diag(l);
-L0_1 = inv(diag(k0))*diag(q) + inv(diag(l));
-en_initial = 0.5*trace(diag(k0)*(L-inv(L0_1)).^2*L0_1);
 rotangle_initial = RotationAngle(nei,iRotation,x,y,z);
+en_initial = 0;
 
-%% Initialize generation storage
-iter = 0;
-tic
-rotangleCurrent = rotangle_initial;
-
-iter0 = iter;
-
-%% simulation
-
-% iconC = [88:123 2:4:46 3:4:47]';
-iconC1 = [88:123]';
-iconC2 = [88:123 2:4:46 3:4:47]';
-
-iconR1 = zeros(length(iconC1),1);
-for i=1:length(iconC1)
-   iconR1(i)=find(creases_idx==(iconC1(i)));
-end
-
-iconR2 = zeros(length(iconC2),1);
-for i=1:length(iconC2)
-   iconR2(i)=find(creases_idx==(iconC2(i)));
-end
-
-
-Asym0=zeros(22,nei);
-for i=1:11
-    Asym0(2*i-1,find(creases_idx==4*i-2))=1; Asym0(2*i-1,find(creases_idx==4*i+2))=-1; 
-    Asym0(2*i,find(creases_idx==4*i-1))=1; Asym0(2*i,find(creases_idx==4*i+3))=-1; 
-end
-
-bsym0=zeros(size(Asym0,1),1);
-
-Aeq = [];
-beq = zeros(size(Aeq,1),1);
-
-energy = zeros(1, Nstep);
-XYZ_iter = cell(1, Nstep);
-rotangle_iter = zeros(nei, Nstep);
-exitflag_iter = zeros(1, Nstep);
-dk = zeros(nfix,1);
-freeIdentity = eye(numel(freeDofs));
-options = optimoptions('fmincon', 'Algorithm', 'interior-point', ...
-    'StepTolerance', 1e-7, 'MaxFunctionEvaluations', 10000000, ...
-    'MaxIterations', 100000, 'Display', 'none', ...
-    'SpecifyObjectiveGradient', true, 'SpecifyConstraintGradient', true);
-K = tangentStiff(x, y, z, C, L0_1, k0, Tf);
-
-for iter = iter0+1:iter0+Nstep
- % target rotation angles
-    rotangle0 = rotangleCurrent;
-    N0iter = iter-iter0;
-
-    lamda = lamda_iter(N0iter);
-    Asym = Asym0;
-    bsym=bsym0;
-    if N0iter==1
-    iconR = iconR1;
-    targetangle = MVassign(iconR)/Nstep;
-    iconP = iR;
-    dtheta = MVassign(iR)/Nstep;
-    elseif (N0iter<Nstep)&&(N0iter>1)
-    iconR = iconR1;
-    targetangle = N0iter* MVassign(iconR)/Nstep;
-    iconP = iconR1;
-    dtheta = targetangle-rotangle0(iconP);
-    else
-    Asym = [];
-    bsym = [];
-    iconR = iconR2;
-    targetangle = MVassign(iconR);
-    iconP = iconR2;
-    dtheta = targetangle-rotangle0(iconP);
-    % iconR = iR;
-    % targetangle = MVassign(iconR);
-    % iconP = iR;
-    % dtheta = targetangle-rotangle0(iconP);
-    end
-
-    % if N0iter==1
-    % iconR = iconR1;
-    % targetangle = MVassign(iconR)/Nstep;
-    % iconP = iR;
-    % dtheta = MVassign(iR)/Nstep;
-    % else 
-    % Asym = Asym0;
-    % bsym=bsym0;
-    % iconR = iconR1;
-    % targetangle = N0iter* MVassign(iconR)/Nstep;
-    % iconP = iconR1;
-    % dtheta = targetangle-rotangle0(iconP);
-    % end
-
-    % linear prediction
-    J= TransformationD2R(nei,nv,iRotation,x,y,z);
-    Jfree = J(:, freeDofs);
-    Jcf = Jfree(iconP,:);
-    Kf = K(freeDofs, freeDofs);
-
-    if isempty(Asym)
-    dp = pinv([Jcf;Aeq],1e-5)*[dtheta;beq];
-    N = null([Jcf;Aeq],1e-5);
-    else
-    AsymJf = Asym*Jfree;
-    dp = pinv([Jcf;AsymJf;Aeq],1e-5)*[dtheta;bsym;beq];
-    N = null([Jcf;AsymJf;Aeq],1e-5);
-    end
-
-    Kreg = Kf + freeIdentity*lamda;
-    du0 = dp-N*inv(N'*Kreg*N)*N'*Kreg*dp;
-
-    % Optimization minimize strain energy
-     [du, ~, exitflag] = fmincon(@(du)Strainenergy(du,x, y, z,C,k0,L0_1,dk,nv,Tf,nfix,lamda), ...
-        du0, [], [], Aeq, beq, [], [],...
-        @(du)GeoCon_FF(du,x,y,z,iconR,nei,iRotation,dk,Tf,nv,rotangleCurrent,Asym,bsym,targetangle,nfix), options);
-
-    d = zeros(3*nv,1);
-    d(freeDofs) = du;
-
-    x = x + d(1:nv);
-    y = y + d(nv+1 : 2*nv);
-    z = z + d(2*nv +1 : 3*nv);
-    x=real(x);
-    y=real(y);
-    z=real(z);
-    u = C*x;
-    v = C*y;
-    w = C*z;
-    l = (u.^2 + v.^2 + w.^2) .^0.5;
-    L = diag(l);
-    en = 0.5*trace(diag(k0)*(L-inv(L0_1)).^2*L0_1);
-
-    XYZ = [x y z];
-
-    %crease rotation angle
-    rotangle = RotationAngle_unwrap(nei,iRotation,x,y,z,rotangleCurrent);
-    K = tangentStiff(x, y, z, C, L0_1, k0, Tf);
-
-    energy(iter) = en; 
-    XYZ_iter{iter}=XYZ;
-    rotangle_iter(:,iter)=rotangle;
-    exitflag_iter(iter)=exitflag;
-    rotangleCurrent = rotangle;
-    fprintf('Generation %d/%d completed (energy %.6g).\n', iter, Nstep, energy(iter));
-
-end
-iter0 = iter;
+% Use 36 zigzag controls and 22 symmetry equations throughout the path.
+% At the last increment, add one horizontal control per row.
+[XYZ_iter,rotangle_iter,energy,exitflag_iter,controlHistory,Asym] = ...
+    solveKreslingType2(vertices,C,iRotation,creases_idx,MVassign);
+iconR = controlHistory{end};
+XYZ = XYZ_iter{end};
+x = XYZ(:,1);
+y = XYZ(:,2);
+z = XYZ(:,3);
+etaFlatDeg = rad2deg(max(abs(abs(rotangle_iter(:,end))-pi)));
+fprintf('Final fold-angle error %.9g degrees.\n',etaFlatDeg);
 
 %% Draw equilibrated configurations and the energy history
 if plotIterations

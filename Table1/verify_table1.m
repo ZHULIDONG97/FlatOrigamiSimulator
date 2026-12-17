@@ -37,12 +37,11 @@ for j = 1:numel(cases)
     if mode=="both", sets = ["reduced","expanded"]; end
     stepRows = cell(numel(sets),1);
     for k = 1:numel(sets)
-        symmetry = [];
+        % Only K2 has nonempty symmetry equations. Keep them in both solves.
+        symmetry = p.sym;
         switch sets(k)
             case "reduced"
                 control = reduced;
-                % Only K2 uses the 22 symmetry equations in the reduced run.
-                symmetry = p.sym;
             case "expanded"
                 control = expanded;
         end
@@ -118,8 +117,8 @@ switch name
         expanded = (25:93)';
     case "K2"
         reduced = (58:93)';
-        % Replace the 22 symmetry equations by targets on the horizontal creases.
-        expanded = [reduced;(1:2:23)';(2:2:24)'];
+        % Creases 1 and 2 are the first horizontal creases of the two rows.
+        expanded = [reduced;1;2];
     otherwise
         error('verify_table1:Model','Unknown case %s.',name)
 end

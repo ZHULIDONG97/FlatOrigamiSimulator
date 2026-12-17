@@ -34,7 +34,7 @@ equations. Only the last increment changes between the two solves.
 | MarsOriginal and MarsPerturbed | 1 crease (83) | 65 creases (83 plus the 64 rim creases) |
 | ST1 through ST4 | 1 crease (12) | 4 central creases (9–12) |
 | K1 | 36 diagonal creases (58–93) | 69 diagonal and vertical creases (25–93) |
-| K2 | 36 diagonal creases (58–93) with 22 symmetry equations | 60 creases (58–93 and 1–24) |
+| K2 | 36 diagonal creases (58–93) with 22 symmetry equations | 38 creases (58–93, 1 and 2) with the same 22 symmetry equations |
 
 For Mars, a rim crease separates a triangular panel from a non-triangular
 panel. [marsTerminalControls](../Mars/marsTerminalControls.m) finds these
@@ -46,9 +46,15 @@ The comparison releases three of them only at increment 50. Crease 12
 is model edge 24, the same single control used for ST3 and ST4.
 For K1, the first 99 increments follow the original two-stage path.
 The reduced solve releases 33 vertical controls at increment 100.
-For K2, the expanded solve replaces the 22 horizontal symmetry equations
-with 24 direct horizontal crease targets. The reference path uses a
+For K2, increments 1–99 control the 36 zigzag creases. Eleven equations
+per horizontal row enforce equal rotations within that row. Both terminal
+solves retain these 22 equations. The expanded solve adds the first crease
+of each horizontal row (model edges 2 and 3). The reference path uses a
 penalty of 10,000 through increment 54 and zero thereafter.
+
+The [K2 demo](../Kresling/SymFoldVarlamda.m) builds the strip and runs all
+100 increments with [the scaled path solver](solveKreslingType2.m). The
+last step uses 38 direct controls and 22 symmetry equations.
 
 The reference calculation used six MATLAB threads
 for K2 and one for the other cases. Solver versions and thread counts
